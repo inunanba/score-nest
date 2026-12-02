@@ -94,8 +94,9 @@ def suggest(group, rows):
         summary = (f"{head}: the breakdown adds up to each total score, and it shows the change in " + ", ".join(f"'{i['item']}' (spread {num(i['spread'])} points)" for i in items)
                    + " alongside the score gap. A person chooses what to test.")
     else:
-        summary = (f"{head} still need review. The total gap is within the breakdown check tolerance ({SUM_TOLERANCE:g} points), "
-                   "so no single item stands out; compare the exact total scores.")
+        summary = (f"{head} still need review. No between-case difference in declared item changes stands out. "
+                   f"Each total is checked within the breakdown check tolerance ({SUM_TOLERANCE:g} points); "
+                   "compare the exact baseline and candidate scores.")
     return dict(quality_group=group, attribution="CHECKED_ADDITIVE", problems=[], component_changes=component_changes,
                 items=items, rule_variants=variants, summary=summary)
 

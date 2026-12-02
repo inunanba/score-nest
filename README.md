@@ -22,7 +22,7 @@ Requires Python 3 (standard library only, nothing to install).
 ```sh
 git clone https://github.com/inunanba/score-nest.git
 cd score-nest
-python3 -m unittest -v                          # 27 tests
+python3 -m unittest -v                          # 28 tests
 python3 score_nest.py before.json --html report.html   # exit 2, verdict REVIEW
 python3 score_nest.py corrected.json            # exit 0, verdict PASS_FIXED_CASES
 python3 score_nest.py missing.json              # exit 2, verdict INCOMPLETE
@@ -95,14 +95,14 @@ Built-in safeguards:
 python3 -m unittest -v
 ```
 
-27 tests pass. The original 12 cover the REVIEW / PASS / INCOMPLETE paths, scale mismatch, duplicate IDs, invalid numbers (NaN, infinity, out of range, booleans, strings), case order and labels not changing the result, conflicting expectations, undeclared fields, HTML escaping, and repeatable output that leaves the input untouched. 15 more cover the suggestions: naming the item and points only when the breakdown adds up, backward compatibility, partial or invalid sub-scores, order independence, HTML escaping, the plain-English `--explain` output, and regression checks for breakdowns that don't add up, weighted breakdowns, mismatched or empty items, a sub-micro gap, a gap inside the sum tolerance, and three cases with offsetting moves.
+28 tests pass. The original 12 cover the REVIEW / PASS / INCOMPLETE paths, scale mismatch, duplicate IDs, invalid numbers (NaN, infinity, out of range, booleans, strings), case order and labels not changing the result, conflicting expectations, undeclared fields, HTML escaping, and repeatable output that leaves the input untouched. 16 more cover the suggestions: naming the item and points only when the breakdown adds up, backward compatibility, partial or invalid sub-scores, order independence, HTML escaping, the plain-English `--explain` output, and regression checks for breakdowns that don't add up, weighted breakdowns, mismatched or empty items, a sub-micro gap, a gap inside the sum tolerance, an existing gap with no item change, and three cases with offsetting moves.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `score_nest.py` | CLI and comparison logic |
-| `test_score_nest.py` | 27 unit tests |
+| `test_score_nest.py` | 28 unit tests |
 | `before-breakdown.json`, `before-breakdown-result.json`, `suggest-demo.html` | Suggestion example with per-item sub-scores |
 | `before.json`, `corrected.json`, `missing.json`, `demo.json` | Example score exports |
 | `*-result.json` | Reference outputs for the examples |
@@ -111,6 +111,6 @@ python3 -m unittest -v
 
 ## 日本語
 
-Score Nest は、Bittensor サブネットの開発者が採点ルールを変えるとき、リリース前に「同じ品質の仕事に違う点数がつかないか」と、その理由（どのケースが何点動いたか）を確認できるツールです。固定のテストケースで変更前と変更後を比べ、`REVIEW`・`PASS_FIXED_CASES`・`INCOMPLETE` の判定と理由つきの表を出します。Python 標準ライブラリだけで動き、27 個のテストが通ります。
+Score Nest は、Bittensor サブネットの開発者が採点ルールを変えるとき、リリース前に「同じ品質の仕事に違う点数がつかないか」と、その理由（どのケースが何点動いたか）を確認できるツールです。固定のテストケースで変更前と変更後を比べ、`REVIEW`・`PASS_FIXED_CASES`・`INCOMPLETE` の判定と理由つきの表を出します。Python 標準ライブラリだけで動き、28 個のテストが通ります。
 
 Credit: inunanba

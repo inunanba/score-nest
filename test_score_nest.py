@@ -180,6 +180,23 @@ class SuggestTests(unittest.TestCase):
         s = r["suggestions"][0]
         self.assertEqual((r["verdict"], s["items"]), ("REVIEW", []))
         self.assertIn("within the breakdown check tolerance", s["summary"])
+        self.assertNotIn("total gap is within", s["summary"])
+
+    def test_regression_existing_gap_with_no_item_change_is_not_called_tiny(self):
+        """Work recheck 02: a 10-point gap that already existed (a 80->80, b 70->70) must not be described as within tolerance."""
+        for c, v in zip(self.data["cases"], [80, 70]):
+            c["baseline"] = c["candidate"] = v
+            c["breakdown"] = {"sum": {"baseline": v, "candidate": v}}
+        r = compare(self.data)
+        s = r["suggestions"][0]
+        self.assertEqual((r["verdict"], s["attribution"], s["items"]), ("REVIEW", "CHECKED_ADDITIVE", []))
+        self.assertNotIn("total gap is within", s["summary"])
+        self.assertIn("No between-case difference in declared item changes stands out.", s["summary"])
+        self.assertIn("compare the exact baseline and candidate scores", s["summary"])
+        for c, v in zip(self.data["cases"], [85, 75]):  # same +5 change on every case keeps the 10-point gap
+            c["candidate"] = v
+            c["breakdown"]["sum"]["candidate"] = v
+        self.assertNotIn("total gap is within", compare(self.data)["suggestions"][0]["summary"])
 
     def test_regression_three_cases_show_each_case_move(self):
         """Offsetting moves across three cases: every case's item change is shown, not only a total."""

@@ -22,7 +22,7 @@ Requires Python 3 (standard library only, nothing to install).
 ```sh
 git clone https://github.com/inunanba/score-nest.git
 cd score-nest
-python3 -m unittest -v                          # 12 tests
+python3 -m unittest -v                          # 28 tests
 python3 score_nest.py before.json --html report.html   # exit 2, verdict REVIEW
 python3 score_nest.py corrected.json            # exit 0, verdict PASS_FIXED_CASES
 python3 score_nest.py missing.json              # exit 2, verdict INCOMPLETE
@@ -49,6 +49,32 @@ The HTML reasons view for each run is published on GitHub Pages:
 [PASS_FIXED_CASES](https://inunanba.github.io/score-nest/corrected.html) ·
 [INCOMPLETE](https://inunanba.github.io/score-nest/missing.html)
 
+## Suggestions: which item changed (preview, branch `suggest-01`)
+
+If your score files also carry per-item sub-scores (`breakdown`), Score Nest first checks that the items add up to each total score, before and after, with the same items in every case. When they do, it shows **which item changed alongside the gap**, by how many points in each case, and two rule variants to test. When they don't (missing or extra items, empty values, or items that don't add up, for example weighted scores), it keeps the `REVIEW` verdict, marks the explanation `ATTRIBUTION_UNVERIFIED`, lists what didn't match, and names no cause. Score changes are compared exactly, the same way as the verdict, so even a tiny gap keeps its explanation. Files without sub-scores work exactly as before.
+
+```json
+"breakdown": {"accuracy": {"baseline": 56, "candidate": 56}, "latency": {"baseline": 24, "candidate": 14}}
+```
+
+```sh
+python3 score_nest.py before-breakdown.json --explain
+```
+
+```text
+Verdict: REVIEW
+Changed cases: 1 | Equal-quality groups to review: 1 | Missing evidence: 0
+Group 'quality-80': gap 0 points before, 10 points after (same-quality-label-A, same-quality-label-B).
+Cases you marked as equal quality in 'quality-80': the breakdown adds up to each total score, and it shows the change in 'latency' (spread 10 points) alongside the score gap. A person chooses what to test.
+  - 'latency' changed same-quality-label-B by -10 points; same-quality-label-A by 0.
+Rule variants to test:
+  Variant 1: test a rule that undoes the 'latency' change, then rerun Score Nest on every fixed case.
+  Variant 2: check how 'latency' is scored for each fixed case against the intended rule, then rerun Score Nest on every fixed case.
+Score Nest only suggests. It never edits scoring code; a person decides.
+```
+
+The same explanation appears in the JSON output (`suggestions`) and in the HTML report (`suggest-demo.html`). A person always chooses which variant to test and reruns every fixed case.
+
 ## How it works
 
 1. **Input: a small JSON score export.** Version labels for the old and new rule, a shared scale (`points_0_100`), and per case: `case_id`, `quality_group`, `baseline` score, `candidate` score, and `expected_equal`. Export it from your existing scoring tests.
@@ -69,14 +95,15 @@ Built-in safeguards:
 python3 -m unittest -v
 ```
 
-12 tests pass, covering the REVIEW / PASS / INCOMPLETE paths, scale mismatch, duplicate IDs, invalid numbers (NaN, infinity, out of range, booleans, strings), case order and labels not changing the result, conflicting expectations, undeclared fields, HTML escaping, and repeatable output that leaves the input untouched.
+28 tests pass. The original 12 cover the REVIEW / PASS / INCOMPLETE paths, scale mismatch, duplicate IDs, invalid numbers (NaN, infinity, out of range, booleans, strings), case order and labels not changing the result, conflicting expectations, undeclared fields, HTML escaping, and repeatable output that leaves the input untouched. 16 more cover the suggestions: naming the item and points only when the breakdown adds up, backward compatibility, partial or invalid sub-scores, order independence, HTML escaping, the plain-English `--explain` output, and regression checks for breakdowns that don't add up, weighted breakdowns, mismatched or empty items, a sub-micro gap, a gap inside the sum tolerance, an existing gap with no item change, and three cases with offsetting moves.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `score_nest.py` | CLI and comparison logic |
-| `test_score_nest.py` | 12 unit tests |
+| `test_score_nest.py` | 28 unit tests |
+| `before-breakdown.json`, `before-breakdown-result.json`, `suggest-demo.html` | Suggestion example with per-item sub-scores |
 | `before.json`, `corrected.json`, `missing.json`, `demo.json` | Example score exports |
 | `*-result.json` | Reference outputs for the examples |
 | `demo.html`, `docs/` | Generated reasons view (GitHub Pages) |
@@ -84,6 +111,6 @@ python3 -m unittest -v
 
 ## 日本語
 
-Score Nest は、Bittensor サブネットの開発者が採点ルールを変えるとき、リリース前に「同じ品質の仕事に違う点数がつかないか」と、その理由（どのケースが何点動いたか）を確認できるツールです。固定のテストケースで変更前と変更後を比べ、`REVIEW`・`PASS_FIXED_CASES`・`INCOMPLETE` の判定と理由つきの表を出します。Python 標準ライブラリだけで動き、12 個のテストが通ります。
+Score Nest は、Bittensor サブネットの開発者が採点ルールを変えるとき、リリース前に「同じ品質の仕事に違う点数がつかないか」と、その理由（どのケースが何点動いたか）を確認できるツールです。固定のテストケースで変更前と変更後を比べ、`REVIEW`・`PASS_FIXED_CASES`・`INCOMPLETE` の判定と理由つきの表を出します。Python 標準ライブラリだけで動き、28 個のテストが通ります。
 
 Credit: inunanba

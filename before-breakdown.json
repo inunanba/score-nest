@@ -1,0 +1,8 @@
+{"baseline_version": "quality-v1", "candidate_version": "quality-v2-label-offset", "scale": "points_0_100", "cases": [
+ {"case_id": "same-quality-label-A", "quality_group": "quality-80", "baseline": 80, "candidate": 80, "expected_equal": true,
+  "breakdown": {"accuracy": {"baseline": 56, "candidate": 56}, "latency": {"baseline": 24, "candidate": 24}}},
+ {"case_id": "same-quality-label-B", "quality_group": "quality-80", "baseline": 80, "candidate": 70, "expected_equal": true,
+  "breakdown": {"accuracy": {"baseline": 56, "candidate": 56}, "latency": {"baseline": 24, "candidate": 14}}},
+ {"case_id": "reference-quality-95", "quality_group": "quality-95", "baseline": 95, "candidate": 95, "expected_equal": false,
+  "breakdown": {"accuracy": {"baseline": 67, "candidate": 67}, "latency": {"baseline": 28, "candidate": 28}}}
+]}

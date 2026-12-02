@@ -28,37 +28,76 @@ def check_breakdown(breakdown):
         check_score(pair["candidate"])
 
 
+SUM_TOLERANCE = 1e-9  # allowed float rounding when checking that breakdown parts add up to the total
+
+
+def num(x):
+    return f"{x:.10g}"
+
+
 def suggest(group, rows):
-    """Name the criteria behind an equal-quality gap and list fix candidates. Never edits scoring code."""
-    if not all("breakdown" in r for r in rows):
-        return dict(quality_group=group, causes=[], fix_candidates=[],
-                    summary=f"Add per-criterion scores (breakdown) to every case in '{group}' to see which criterion caused the gap.")
-    names = sorted(set.intersection(*(set(r["breakdown"]) for r in rows)))
-    causes = []
-    for name in names:
-        moves = {}
-        for r in rows:
-            pair = r["breakdown"][name]
-            if pair["baseline"] is None or pair["candidate"] is None:
-                break
-            moves[r["case_id"]] = round(pair["candidate"] - pair["baseline"], 6)
-        else:
-            gap = round(max(moves.values()) - min(moves.values()), 6)
-            if gap:
-                low = min(moves.values())
-                behind = sorted(c for c, m in moves.items() if m == low)
-                others = sorted(c for c, m in moves.items() if m != low)
-                causes.append(dict(criterion=name, gap_points=gap, moves=dict(sorted(moves.items())), cases_behind=behind,
-                                   text=f"'{name}' moved {', '.join(behind)} by {low:g} points, while "
-                                        + "; ".join(f"{c} moved {moves[c]:g}" for c in others) + "."))
-    causes.sort(key=lambda c: (-c["gap_points"], c["criterion"]))
-    fixes = []
-    for c in causes:
-        fixes.append(f"Option 1: revert the '{c['criterion']}' change in the new rule, then run Score Nest again.")
-        fixes.append(f"Option 2: apply the '{c['criterion']}' rule the same way to every case in '{group}', then run Score Nest again.")
-    summary = (f"Gap in '{group}' comes from: " + ", ".join(f"'{c['criterion']}' ({c['gap_points']:g} points)" for c in causes) + ". A person picks the fix."
-               if causes else f"No single criterion explains the gap in '{group}'; compare how the total score is combined.")
-    return dict(quality_group=group, causes=causes, fix_candidates=fixes, summary=summary)
+    """Show which declared breakdown items moved, only when the breakdown is checked as additive.
+
+    Never edits scoring code and never asserts a real-world cause; a person decides.
+    """
+    rows = sorted(rows, key=lambda r: r["case_id"])
+    problems = []
+    missing = [r["case_id"] for r in rows if "breakdown" not in r]
+    if missing:
+        problems.append(f"no breakdown for {', '.join(missing)}")
+    with_bd = [r for r in rows if "breakdown" in r]
+    keysets = {r["case_id"]: set(r["breakdown"]) for r in with_bd}
+    all_keys = sorted(set().union(*keysets.values())) if keysets else []
+    for cid, keys in keysets.items():
+        if keys != set(all_keys):
+            problems.append(f"{cid} lacks item(s) {', '.join(sorted(set(all_keys) - keys))}")
+    for r in with_bd:
+        for name, pair in sorted(r["breakdown"].items()):
+            for side in ("baseline", "candidate"):
+                if pair[side] is None:
+                    problems.append(f"{r['case_id']} has no {side} score for '{name}'")
+        for side in ("baseline", "candidate"):
+            parts = [p[side] for p in r["breakdown"].values()]
+            if r[side] is None or any(p is None for p in parts):
+                continue
+            total = math.fsum(parts)
+            if abs(total - r[side]) > SUM_TOLERANCE:
+                problems.append(f"{r['case_id']} {side}: items add up to {num(total)}, total score is {num(r[side])}")
+    changes = {}
+    for r in with_bd:
+        for name, pair in r["breakdown"].items():
+            if pair["baseline"] is not None and pair["candidate"] is not None:
+                changes.setdefault(name, {})[r["case_id"]] = pair["candidate"] - pair["baseline"]
+    component_changes = {n: dict(sorted(m.items())) for n, m in sorted(changes.items())}
+    head = f"Cases you marked as equal quality in '{group}'"
+    if problems:
+        return dict(quality_group=group, attribution="ATTRIBUTION_UNVERIFIED", problems=problems,
+                    component_changes=component_changes, items=[], rule_variants=[],
+                    summary=f"{head} still need review. The breakdown could not be checked against the total scores, "
+                            "so Score Nest lists the item changes as declared and names no cause.")
+    items = []
+    for name, moves in component_changes.items():
+        spread = max(moves.values()) - min(moves.values())
+        if spread != 0:
+            low = min(moves.values())
+            behind = [c for c, m in moves.items() if m == low]
+            others = [c for c, m in moves.items() if m != low]
+            items.append(dict(item=name, spread=spread, moves=moves, cases_behind=behind,
+                              text=f"'{name}' changed {', '.join(behind)} by {num(low)} points; "
+                                   + "; ".join(f"{c} by {num(moves[c])}" for c in others) + "."))
+    items.sort(key=lambda i: (-i["spread"], i["item"]))
+    variants = []
+    for i in items:
+        variants.append(f"Variant 1: test a rule that undoes the '{i['item']}' change, then rerun Score Nest on every fixed case.")
+        variants.append(f"Variant 2: check how '{i['item']}' is scored for each fixed case against the intended rule, then rerun Score Nest on every fixed case.")
+    if items:
+        summary = (f"{head}: the breakdown adds up to each total score, and it shows the change in " + ", ".join(f"'{i['item']}' (spread {num(i['spread'])} points)" for i in items)
+                   + " alongside the score gap. A person chooses what to test.")
+    else:
+        summary = (f"{head} still need review. The total gap is within the breakdown check tolerance ({SUM_TOLERANCE:g} points), "
+                   "so no single item stands out; compare the exact total scores.")
+    return dict(quality_group=group, attribution="CHECKED_ADDITIVE", problems=[], component_changes=component_changes,
+                items=items, rule_variants=variants, summary=summary)
 
 
 def compare(payload):
@@ -129,12 +168,13 @@ def fix_html(report, esc):
     if not items:
         return ""
     parts = ['<style>.fix{background:#fff7e3;border:1px solid #edac52;border-radius:14px;padding:4px 20px;margin-top:24px}'
-             '.fix h2{font-size:22px}.sum{font-size:18px}</style><section class="fix"><h2>Where the gap comes from, and how to fix it</h2>']
+             '.fix h2{font-size:22px}.sum{font-size:18px}</style><section class="fix"><h2>Which item changed, and rule variants to test</h2>']
     for s in items:
         parts.append(f'<p><strong class="sum">{esc(s["summary"])}</strong></p><ul>')
-        parts += [f'<li>{esc(c["text"])}</li>' for c in s["causes"]]
-        parts.append('</ul><ol>' + "".join(f'<li>{esc(f)}</li>' for f in s["fix_candidates"]) + '</ol>')
-    parts.append('<p>Score Nest only suggests. It never edits scoring code.</p></section>')
+        parts += [f'<li>{esc(c["text"])}</li>' for c in s["items"]]
+        parts += [f'<li>Breakdown check: {esc(p)}</li>' for p in s["problems"]]
+        parts.append('</ul><ol>' + "".join(f'<li>{esc(f)}</li>' for f in s["rule_variants"]) + '</ol>')
+    parts.append('<p>Score Nest only suggests. It never edits scoring code; a person decides.</p></section>')
     return "".join(parts)
 
 
@@ -169,12 +209,16 @@ def explain(report):
         lines.append(f"Group '{v['quality_group']}': gap {v['baseline_spread']:g} points before, {v['candidate_spread']:g} points after ({', '.join(v['case_ids'])}).")
     for s in report.get("suggestions", []):
         lines.append(s["summary"])
-        lines += [f"  - {c['text']}" for c in s["causes"]]
-        if s["fix_candidates"]:
-            lines.append("Fix candidates:")
-            lines += [f"  {f}" for f in s["fix_candidates"]]
+        lines += [f"  - {c['text']}" for c in s["items"]]
+        lines += [f"  - Breakdown check: {p}" for p in s["problems"]]
+        if s["problems"] and s["component_changes"]:
+            lines.append("  Item changes as declared: " + "; ".join(
+                f"'{n}' " + ", ".join(f"{c} {num(m)}" for c, m in moves.items()) for n, moves in s["component_changes"].items()))
+        if s["rule_variants"]:
+            lines.append("Rule variants to test:")
+            lines += [f"  {f}" for f in s["rule_variants"]]
     if report.get("suggestions"):
-        lines.append("Score Nest only suggests. It never edits scoring code.")
+        lines.append("Score Nest only suggests. It never edits scoring code; a person decides.")
     return "\n".join(lines)
 
 

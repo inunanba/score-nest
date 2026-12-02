@@ -69,26 +69,38 @@
   "scale": "points_0_100",
   "suggestions": [
     {
-      "causes": [
+      "attribution": "CHECKED_ADDITIVE",
+      "component_changes": {
+        "accuracy": {
+          "same-quality-label-A": 0,
+          "same-quality-label-B": 0
+        },
+        "latency": {
+          "same-quality-label-A": 0,
+          "same-quality-label-B": -10
+        }
+      },
+      "items": [
         {
           "cases_behind": [
             "same-quality-label-B"
           ],
-          "criterion": "latency",
-          "gap_points": 10,
+          "item": "latency",
           "moves": {
             "same-quality-label-A": 0,
             "same-quality-label-B": -10
           },
-          "text": "'latency' moved same-quality-label-B by -10 points, while same-quality-label-A moved 0."
+          "spread": 10,
+          "text": "'latency' changed same-quality-label-B by -10 points; same-quality-label-A by 0."
         }
       ],
-      "fix_candidates": [
-        "Option 1: revert the 'latency' change in the new rule, then run Score Nest again.",
-        "Option 2: apply the 'latency' rule the same way to every case in 'quality-80', then run Score Nest again."
-      ],
+      "problems": [],
       "quality_group": "quality-80",
-      "summary": "Gap in 'quality-80' comes from: 'latency' (10 points). A person picks the fix."
+      "rule_variants": [
+        "Variant 1: test a rule that undoes the 'latency' change, then rerun Score Nest on every fixed case.",
+        "Variant 2: check how 'latency' is scored for each fixed case against the intended rule, then rerun Score Nest on every fixed case."
+      ],
+      "summary": "Cases you marked as equal quality in 'quality-80': the breakdown adds up to each total score, and it shows the change in 'latency' (spread 10 points) alongside the score gap. A person chooses what to test."
     }
   ],
   "unknown_cases": 0,

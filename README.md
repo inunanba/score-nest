@@ -7,7 +7,7 @@
 When a Bittensor subnet developer changes a scoring rule, Score Nest shows **before release** whether miners who did equal-quality work would now get unequal scores, and **why**: which cases moved, by how many points, and which equal-quality group they belong to. You run it on fixed test cases, read one verdict, and fix the rule before it ever touches rewards.
 
 - Live demo (reasons view): https://inunanba.github.io/score-nest/
-- Demo & pitch video: VIDEO_LINK
+- Demo & pitch video (2:33, English narration and subtitles): https://inunanba.github.io/score-nest/score-nest-demo.mp4
 - Track: Developer Tools & Infrastructure (Track 2), 2026 Bittensor Global Hackathon
 - Credit: inunanba · License: MIT
 
@@ -80,7 +80,7 @@ python3 -m unittest -v
 | `before.json`, `corrected.json`, `missing.json`, `demo.json` | Example score exports |
 | `*-result.json` | Reference outputs for the examples |
 | `demo.html`, `docs/` | Generated reasons view (GitHub Pages) |
-| `docs/score-nest-demo.mp4` | Demo & pitch video |
+| `docs/score-nest-demo.mp4`, `docs/score-nest-demo.en.srt` | Demo & pitch video and English subtitles |
 
 ## 日本語
 

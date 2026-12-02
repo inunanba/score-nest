@@ -7,6 +7,60 @@ import math
 from pathlib import Path
 
 
+BASE_FIELDS = {"case_id", "quality_group", "baseline", "candidate", "expected_equal"}
+
+
+def check_score(score):
+    if score is not None and (type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 100):
+        raise ValueError("Scores must be finite 0..100 numbers or null")
+
+
+def check_breakdown(breakdown):
+    """Optional per-criterion sub-scores: {"criterion": {"baseline": n, "candidate": n}}."""
+    if not isinstance(breakdown, dict) or not 1 <= len(breakdown) <= 20:
+        raise ValueError("breakdown must map 1 to 20 criteria to baseline/candidate scores")
+    for name, pair in breakdown.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Criterion names must be non-empty strings")
+        if not isinstance(pair, dict) or set(pair) != {"baseline", "candidate"}:
+            raise ValueError("Each criterion needs exactly baseline and candidate")
+        check_score(pair["baseline"])
+        check_score(pair["candidate"])
+
+
+def suggest(group, rows):
+    """Name the criteria behind an equal-quality gap and list fix candidates. Never edits scoring code."""
+    if not all("breakdown" in r for r in rows):
+        return dict(quality_group=group, causes=[], fix_candidates=[],
+                    summary=f"Add per-criterion scores (breakdown) to every case in '{group}' to see which criterion caused the gap.")
+    names = sorted(set.intersection(*(set(r["breakdown"]) for r in rows)))
+    causes = []
+    for name in names:
+        moves = {}
+        for r in rows:
+            pair = r["breakdown"][name]
+            if pair["baseline"] is None or pair["candidate"] is None:
+                break
+            moves[r["case_id"]] = round(pair["candidate"] - pair["baseline"], 6)
+        else:
+            gap = round(max(moves.values()) - min(moves.values()), 6)
+            if gap:
+                low = min(moves.values())
+                behind = sorted(c for c, m in moves.items() if m == low)
+                others = sorted(c for c, m in moves.items() if m != low)
+                causes.append(dict(criterion=name, gap_points=gap, moves=dict(sorted(moves.items())), cases_behind=behind,
+                                   text=f"'{name}' moved {', '.join(behind)} by {low:g} points, while "
+                                        + "; ".join(f"{c} moved {moves[c]:g}" for c in others) + "."))
+    causes.sort(key=lambda c: (-c["gap_points"], c["criterion"]))
+    fixes = []
+    for c in causes:
+        fixes.append(f"Option 1: revert the '{c['criterion']}' change in the new rule, then run Score Nest again.")
+        fixes.append(f"Option 2: apply the '{c['criterion']}' rule the same way to every case in '{group}', then run Score Nest again.")
+    summary = (f"Gap in '{group}' comes from: " + ", ".join(f"'{c['criterion']}' ({c['gap_points']:g} points)" for c in causes) + ". A person picks the fix."
+               if causes else f"No single criterion explains the gap in '{group}'; compare how the total score is combined.")
+    return dict(quality_group=group, causes=causes, fix_candidates=fixes, summary=summary)
+
+
 def compare(payload):
     if not isinstance(payload, dict) or set(payload) != {"baseline_version", "candidate_version", "scale", "cases"}:
         raise ValueError("Expected baseline_version, candidate_version, scale, cases")
@@ -20,8 +74,10 @@ def compare(payload):
     results = []
     groups = {}
     for case in cases:
-        if not isinstance(case, dict) or set(case) != {"case_id", "quality_group", "baseline", "candidate", "expected_equal"}:
+        if not isinstance(case, dict) or not BASE_FIELDS <= set(case) <= BASE_FIELDS | {"breakdown"}:
             raise ValueError("Invalid case fields")
+        if "breakdown" in case:
+            check_breakdown(case["breakdown"])
         cid, group = case["case_id"], case["quality_group"]
         if not isinstance(cid, str) or not cid or cid in seen or not isinstance(group, str) or not group:
             raise ValueError("Case IDs must be unique; quality group is required")
@@ -29,8 +85,7 @@ def compare(payload):
         if type(case["expected_equal"]) is not bool:
             raise ValueError("expected_equal must be a boolean")
         for score in (case["baseline"], case["candidate"]):
-            if score is not None and (type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 100):
-                raise ValueError("Scores must be finite 0..100 numbers or null")
+            check_score(score)
         known = case["baseline"] is not None and case["candidate"] is not None
         row = dict(case, status="CHECKED" if known else "UNKNOWN",
                    delta=round(case["candidate"] - case["baseline"], 6) if known else None,
@@ -58,12 +113,29 @@ def compare(payload):
                     for r in rows:
                         r.update(status="FAIL", reason=f"Equal-quality group: baseline spread {base_spread}; candidate spread {new_spread}")
     results.sort(key=lambda r: r["case_id"])
+    with_breakdown = any("breakdown" in c for c in cases)
     unknown = sum(r["status"] == "UNKNOWN" for r in results)
     return dict(baseline_version=payload["baseline_version"], candidate_version=payload["candidate_version"],
                 scale=payload["scale"], changed_cases=sum(r["delta"] not in (0, None) for r in results),
                 equality_violations=len(violations), unknown_cases=unknown,
                 verdict="REVIEW" if violations else "INCOMPLETE" if unknown else "PASS_FIXED_CASES",
-                cases=results, violations=violations)
+                cases=results, violations=violations,
+                **({"suggestions": [suggest(v["quality_group"], groups[v["quality_group"]]) for v in violations]}
+                   if with_breakdown else {}))
+
+
+def fix_html(report, esc):
+    items = report.get("suggestions") or []
+    if not items:
+        return ""
+    parts = ['<style>.fix{background:#fff7e3;border:1px solid #edac52;border-radius:14px;padding:4px 20px;margin-top:24px}'
+             '.fix h2{font-size:22px}.sum{font-size:18px}</style><section class="fix"><h2>Where the gap comes from, and how to fix it</h2>']
+    for s in items:
+        parts.append(f'<p><strong class="sum">{esc(s["summary"])}</strong></p><ul>')
+        parts += [f'<li>{esc(c["text"])}</li>' for c in s["causes"]]
+        parts.append('</ul><ol>' + "".join(f'<li>{esc(f)}</li>' for f in s["fix_candidates"]) + '</ol>')
+    parts.append('<p>Score Nest only suggests. It never edits scoring code.</p></section>')
+    return "".join(parts)
 
 
 def render(report):
@@ -87,13 +159,30 @@ strong{display:block;font-size:28px}table{border-collapse:collapse;background:wh
         f'<p>Missing evidence<strong>{report["unknown_cases"]}</strong></p></section>'
         '<div class="scroll"><table><caption>Fixed-case evidence</caption><thead><tr>'
         '<th>Case</th><th>Quality group</th><th>Before</th><th>After</th><th>Delta</th><th>Status</th><th>Reason</th>'
-        f'</tr></thead><tbody>{rows}</tbody></table></div><footer>Credit: inunanba · Local fixed synthetic data</footer></html>')
+        f'</tr></thead><tbody>{rows}</tbody></table></div>{fix_html(report, esc)}<footer>Credit: inunanba · Local fixed synthetic data</footer></html>')
+
+
+def explain(report):
+    lines = [f"Verdict: {report['verdict']}",
+             f"Changed cases: {report['changed_cases']} | Equal-quality groups to review: {report['equality_violations']} | Missing evidence: {report['unknown_cases']}"]
+    for v in report["violations"]:
+        lines.append(f"Group '{v['quality_group']}': gap {v['baseline_spread']:g} points before, {v['candidate_spread']:g} points after ({', '.join(v['case_ids'])}).")
+    for s in report.get("suggestions", []):
+        lines.append(s["summary"])
+        lines += [f"  - {c['text']}" for c in s["causes"]]
+        if s["fix_candidates"]:
+            lines.append("Fix candidates:")
+            lines += [f"  {f}" for f in s["fix_candidates"]]
+    if report.get("suggestions"):
+        lines.append("Score Nest only suggests. It never edits scoring code.")
+    return "\n".join(lines)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--html", type=Path)
+    parser.add_argument("--explain", action="store_true", help="print a plain-English summary instead of JSON")
     args = parser.parse_args()
     try:
         data = args.fixture.read_bytes()
@@ -103,7 +192,7 @@ def main():
         report["input_raw_sha256"] = hashlib.sha256(data).hexdigest()
         if args.html:
             args.html.write_text(render(report), encoding="utf-8")
-        print(json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False))
+        print(explain(report) if args.explain else json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False))
         return 0 if report["verdict"] == "PASS_FIXED_CASES" else 2
     except (OSError, ValueError, TypeError) as exc:
         print(json.dumps({"verdict": "UNKNOWN", "error": str(exc)}))

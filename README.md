@@ -7,7 +7,7 @@
 When a Bittensor subnet developer changes a scoring rule, Score Nest shows **before release** whether miners who did equal-quality work would now get unequal scores, and **why**: which cases moved, by how many points, and which equal-quality group they belong to. You run it on fixed test cases, read one verdict, and fix the rule before it ever touches rewards.
 
 - Live demo (reasons view): https://inunanba.github.io/score-nest/
-- Demo & pitch video (2:33, English narration and subtitles): https://inunanba.github.io/score-nest/score-nest-demo.mp4
+- Demo & pitch video (2:53, English narration and subtitles): https://inunanba.github.io/score-nest/score-nest-demo.mp4
 - Track: Developer Tools & Infrastructure (Track 2), 2026 Bittensor Global Hackathon
 - Credit: inunanba · License: MIT
 
@@ -49,7 +49,7 @@ The HTML reasons view for each run is published on GitHub Pages:
 [PASS_FIXED_CASES](https://inunanba.github.io/score-nest/corrected.html) ·
 [INCOMPLETE](https://inunanba.github.io/score-nest/missing.html)
 
-## Suggestions: which item changed (preview, branch `suggest-01`)
+## Suggestions: which item changed
 
 If your score files also carry per-item sub-scores (`breakdown`), Score Nest first checks that the items add up to each total score, before and after, with the same items in every case. When they do, it shows **which item changed alongside the gap**, by how many points in each case, and two rule variants to test. When they don't (missing or extra items, empty values, or items that don't add up, for example weighted scores), it keeps the `REVIEW` verdict, marks the explanation `ATTRIBUTION_UNVERIFIED`, lists what didn't match, and names no cause. Score changes are compared exactly, the same way as the verdict, so even a tiny gap keeps its explanation. Files without sub-scores work exactly as before.
 

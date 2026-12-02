@@ -1,0 +1,43 @@
+{
+  "baseline_version": "quality-v1",
+  "candidate_version": "quality-v2-label-offset",
+  "cases": [
+    {
+      "baseline": 95,
+      "candidate": 95,
+      "case_id": "reference-quality-95",
+      "delta": 0,
+      "expected_equal": false,
+      "quality_group": "quality-95",
+      "reason": "Comparable score pair",
+      "status": "CHECKED"
+    },
+    {
+      "baseline": 80,
+      "candidate": 80,
+      "case_id": "same-quality-label-A",
+      "delta": 0,
+      "expected_equal": true,
+      "quality_group": "quality-80",
+      "reason": "Comparable score pair",
+      "status": "CHECKED"
+    },
+    {
+      "baseline": 80,
+      "candidate": 80,
+      "case_id": "same-quality-label-B",
+      "delta": 0,
+      "expected_equal": true,
+      "quality_group": "quality-80",
+      "reason": "Comparable score pair",
+      "status": "CHECKED"
+    }
+  ],
+  "changed_cases": 0,
+  "equality_violations": 0,
+  "input_raw_sha256": "f79eb07c80456da6dfcba34b7e80e3eb9b5041be9f5d28bb8c122191a5ff7dff",
+  "scale": "points_0_100",
+  "unknown_cases": 0,
+  "verdict": "PASS_FIXED_CASES",
+  "violations": []
+}

@@ -1,0 +1,53 @@
+{
+  "baseline_version": "quality-v1",
+  "candidate_version": "quality-v2-label-offset",
+  "cases": [
+    {
+      "baseline": 95,
+      "candidate": 95,
+      "case_id": "reference-quality-95",
+      "delta": 0,
+      "expected_equal": false,
+      "quality_group": "quality-95",
+      "reason": "Comparable score pair",
+      "status": "CHECKED"
+    },
+    {
+      "baseline": 80,
+      "candidate": 80,
+      "case_id": "same-quality-label-A",
+      "delta": 0,
+      "expected_equal": true,
+      "quality_group": "quality-80",
+      "reason": "Equal-quality group: baseline spread 0; candidate spread 10",
+      "status": "FAIL"
+    },
+    {
+      "baseline": 80,
+      "candidate": 70,
+      "case_id": "same-quality-label-B",
+      "delta": -10,
+      "expected_equal": true,
+      "quality_group": "quality-80",
+      "reason": "Equal-quality group: baseline spread 0; candidate spread 10",
+      "status": "FAIL"
+    }
+  ],
+  "changed_cases": 1,
+  "equality_violations": 1,
+  "input_raw_sha256": "a057e980ce01959b5c8117f6b976d60ad9d961463ecd5ac0790e36b0ed9da31f",
+  "scale": "points_0_100",
+  "unknown_cases": 0,
+  "verdict": "REVIEW",
+  "violations": [
+    {
+      "baseline_spread": 0,
+      "candidate_spread": 10,
+      "case_ids": [
+        "same-quality-label-A",
+        "same-quality-label-B"
+      ],
+      "quality_group": "quality-80"
+    }
+  ]
+}
